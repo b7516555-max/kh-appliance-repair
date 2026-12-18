@@ -1,0 +1,16 @@
+const fs=require('fs'), vm=require('vm'), crypto=require('crypto');
+const code=fs.readFileSync('Code.gs','utf8'), html=fs.readFileSync('Index.html','utf8');
+const ctx={console,PropertiesService:{getScriptProperties:()=>({getProperty:()=>null,setProperty(){},deleteProperty(){}})},CacheService:{getScriptCache:()=>({get:()=>null,put(){},remove(){}})},Utilities:{DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(a,s)=>[...crypto.createHash('sha256').update(s).digest()],base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),getUuid:()=>crypto.randomUUID(),formatDate:d=>d.toISOString().slice(0,10)},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},Session:{getScriptTimeZone:()=>'Asia/Taipei'}};
+vm.createContext(ctx); vm.runInContext(code,ctx);
+let p=0,f=0; const t=(n,fn)=>{try{if(fn()===false)throw Error('false');console.log('PASS '+n);p++}catch(e){console.error('FAIL '+n+': '+e.message);f++}};
+const d=ctx.detectLargeAppliance_;
+t('冰箱被擋',()=>d('小家電','冰箱')==='冰箱');
+t('冷氣/電視/洗衣機被擋',()=>!!d('小家電','分離式冷氣')&&!!d('小家電','液晶電視')&&!!d('小家電','洗衣機'));
+t('英文 refrigerator/TV/washing machine 被擋',()=>!!d('小家電','Refrigerator')&&!!d('小家電','TV')&&!!d('小家電','washing machine'));
+t('電風扇可送',()=>d('小家電','電風扇')===null);
+t('吹風機/電鍋/烤箱可送',()=>d('小家電','Panasonic 吹風機')===null&&d('小家電','電鍋')===null&&d('小家電','烤箱')===null);
+t('hair dryer / pressure washer 不誤擋',()=>d('小家電','hair dryer')===null&&d('小家電','pressure washer')===null);
+t('玩具電視不擋',()=>d('玩具','玩具電視')===null);
+t('前端三重篩選存在',()=>html.includes('detectLargeAppliance')&&html.includes('checkPhotoLargeAppliance')&&html.includes('photoLargeApplianceBlock')&&html.includes('Panasonic 吹風機水貨'));
+t('後端阻擋錯誤碼',()=>code.includes('LARGE_APPLIANCE:'));
+console.log('RESULT '+p+' PASS, '+f+' FAIL'); process.exit(f?1:0);

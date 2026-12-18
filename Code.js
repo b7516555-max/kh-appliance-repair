@@ -455,6 +455,42 @@ function isUnsupportedBrand_() {
   return false;
 }
 
+
+// ==========================================
+// ★ 大型家電後端驗證（防繞過前端）：僅受理小家電
+// ==========================================
+var LARGE_APPLIANCE_KEYWORDS_ = [
+  '分離式冷氣','窗型冷氣','中央空調','冷氣機','冷氣','空調機','空調',
+  '液晶電視','電視機','電視','電冰箱','冰箱','冷凍櫃','冷藏櫃','冰櫃','冷酒櫃',
+  '洗脫烘衣機','洗脫烘','洗衣機','烘衣機','乾衣機','衣物護理機','電子衣櫥',
+  '熱水器','瓦斯爐','嵌入式烤箱','嵌入式蒸烤爐','抽油煙機','排油煙機',
+  '洗碗機','大型家電','大家電'
+];
+var LARGE_APPLIANCE_EN_ = [
+  /\bair[\s-]?conditioner\b/i, /\bair[\s-]?con\b/i, /\btelevision\b/i, /\btv\b/i,
+  /\brefrigerator\b/i, /\bfridge\b/i, /\bfreezer\b/i, /\bwashing machine\b/i,
+  /\bclothes dryer\b/i, /\btumble dryer\b/i, /\bwater heater\b/i,
+  /\bgas stove\b/i, /\brange hood\b/i, /\bdishwasher\b/i, /\bwine cooler\b/i
+];
+function detectLargeAppliance_(category) {
+  if (category === '玩具' || category === '木工維修') return null;
+  for (var i = 1; i < arguments.length; i++) {
+    var text = arguments[i];
+    if (!text || typeof text !== 'string') continue;
+    var str = text.trim();
+    if (!str) continue;
+    var lower = str.toLowerCase();
+    for (var k = 0; k < LARGE_APPLIANCE_KEYWORDS_.length; k++) {
+      if (str.indexOf(LARGE_APPLIANCE_KEYWORDS_[k]) !== -1) return LARGE_APPLIANCE_KEYWORDS_[k];
+    }
+    for (var e = 0; e < LARGE_APPLIANCE_EN_.length; e++) {
+      if (LARGE_APPLIANCE_EN_[e].test(lower)) return str;
+    }
+    if (/\bwasher\b/i.test(lower) && lower.indexOf('pressure') === -1) return str;
+  }
+  return null;
+}
+
 // ==========================================
 // 報到／現場補位規則（Asia/Taipei）
 // ==========================================
@@ -656,6 +692,12 @@ function saveToSheet(formData) {
     // 全面禁止品牌防護（小米／米家／Xiaomi／Dyson）
     if (isUnsupportedBrand_(formData.brandModel, formData.brandName, formData.itemName, formData.category, formData.problem, formData.accessories)) {
       throw new Error('UNSUPPORTED_BRAND:此品牌目前無法提供維修服務（小米／米家／Dyson）');
+    }
+
+    // 大型家電防護：僅受理小家電，冷氣／電視／冰箱／洗衣機等不受理
+    var largeApplianceItem = detectLargeAppliance_(formData.category, formData.itemName, formData.brandModel, formData.accessories);
+    if (largeApplianceItem) {
+      throw new Error('LARGE_APPLIANCE:「' + largeApplianceItem + '」屬於大型家電，不符合小家電維修範疇，恕無法受理預約。');
     }
 
     var isWalkInSubmission = s(formData.triageStatus) === '現場補位';

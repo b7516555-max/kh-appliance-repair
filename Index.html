@@ -1531,6 +1531,7 @@
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium mb-1">物品名稱 <span class="text-red-500">*</span> <span class="text-xs text-blue-600 font-normal">（只能填寫中英文，不能填寫數字）</span></label>
                         <input type="text" name="brandModel" class="w-full border border-gray-300 rounded p-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="請填寫物品名稱（例：電風扇、吹風機、果汁機）" oninput="if(/[0-9]/.test(this.value)){ this.value = this.value.replace(/[0-9]/g, ''); }">
+                        <p class="text-xs text-red-600 font-semibold mt-1 leading-normal">⚠️ 本活動僅受理小家電（如電風扇、吹風機、電鍋、檯燈）與玩具；冷氣、電視、冰箱、洗衣機等大型家電不受理，填寫後系統將直接阻擋登記。水貨亦不受理（最常見為 Panasonic 吹風機水貨），請確認為台灣公司貨再登記。</p>
                         <p class="text-xs text-red-600 font-semibold mt-1 leading-normal">⚠️ 如果物品名稱不清楚或是只填寫小家電或玩具，而且沒有附上該物品的照片，導致無法判斷是否可以維修，本單位有權拒絕收件。</p>
                     </div>
                     <div class="md:col-span-2"><label class="block text-sm font-medium mb-1">機號 / 配件 / 數量</label><input type="text" name="accessories" class="w-full border border-gray-300 rounded p-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
@@ -1928,7 +1929,7 @@
                     </div>
                 </div>
                 <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
-                    ⚠️ 現場補位為<b>當日現場收件</b>，志工確認後即進入維修流程。<br>維修結果將以 Email 另行通知取件時間，<b>取件需於活動場次時間內辦理</b>。
+                    ⚠️ 現場補位為<b>當日現場收件</b>，志工確認後即進入維修流程。<br>本活動僅受理小家電與玩具，冷氣、電視、冰箱、洗衣機等大型家電及水貨（最常見為 Panasonic 吹風機水貨）不受理。<br>維修結果將以 Email 另行通知取件時間，<b>取件需於活動場次時間內辦理</b>。
                 </div>
                 <button type="button" onclick="submitWalkIn()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-lg text-lg shadow transition">✅ 確認現場補位登記</button>
             </form>
@@ -2063,6 +2064,86 @@
                 '<p class="text-sm font-semibold text-gray-800">請更換其他可受理的物品後再進行登記。</p>' +
                 '</div>',
                 '<button type="button" onclick="SysModal.hide()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl shadow transition text-base">我知道了</button>'
+            );
+        }
+
+
+        // ==========================================
+        // ★ 大型家電三重篩選（文字說明／表單偵測／AI 照片辨識）
+        // 僅受理小家電；冷氣、電視、冰箱、洗衣機等大型家電不受理。
+        // ==========================================
+        var LARGE_APPLIANCE_KEYWORDS = [
+            '分離式冷氣','窗型冷氣','中央空調','冷氣機','冷氣','空調機','空調',
+            '液晶電視','電視機','電視','電冰箱','冰箱','冷凍櫃','冷藏櫃','冰櫃','冷酒櫃',
+            '洗脫烘衣機','洗脫烘','洗衣機','烘衣機','乾衣機','衣物護理機','電子衣櫥',
+            '熱水器','瓦斯爐','嵌入式烤箱','嵌入式蒸烤爐','抽油煙機','排油煙機',
+            '洗碗機','大型家電','大家電'
+        ];
+        var LARGE_APPLIANCE_EN = [
+            /\bair[\s-]?conditioner\b/i, /\bair[\s-]?con\b/i, /\btelevision\b/i, /\btv\b/i,
+            /\brefrigerator\b/i, /\bfridge\b/i, /\bfreezer\b/i, /\bwashing machine\b/i,
+            /\bclothes dryer\b/i, /\btumble dryer\b/i, /\bwater heater\b/i,
+            /\bgas stove\b/i, /\brange hood\b/i, /\bdishwasher\b/i, /\bwine cooler\b/i
+        ];
+        // 回傳命中的大型家電名稱，未命中回傳 null。玩具／木工類別不擋（例：玩具電視）。
+        function detectLargeAppliance(category) {
+            if (category === '玩具' || category === '木工維修') return null;
+            for (var i = 1; i < arguments.length; i++) {
+                var text = arguments[i];
+                if (!text || typeof text !== 'string') continue;
+                var s = text.trim();
+                if (!s) continue;
+                // 小家電例外：高壓清洗機、吹風機等含 dryer/washer 字樣者不誤擋
+                var lower = s.toLowerCase();
+                for (var k = 0; k < LARGE_APPLIANCE_KEYWORDS.length; k++) {
+                    if (s.indexOf(LARGE_APPLIANCE_KEYWORDS[k]) !== -1) return LARGE_APPLIANCE_KEYWORDS[k];
+                }
+                for (var e = 0; e < LARGE_APPLIANCE_EN.length; e++) {
+                    if (LARGE_APPLIANCE_EN[e].test(lower)) return s;
+                }
+                if (/\bwasher\b/i.test(lower) && lower.indexOf('pressure') === -1) return s;
+            }
+            return null;
+        }
+        function showLargeApplianceModal(itemLabel, source) {
+            SysModal.show('⚠️ 大型家電不受理維修',
+                '<div class="text-left space-y-3 py-2 leading-relaxed text-gray-700">' +
+                '<p class="font-bold text-red-600 text-base">您登記的物品「' + (itemLabel || '大型家電') + '」屬於大型家電，<br>不符合本活動「小家電」維修範疇，恕無法受理預約。</p>' +
+                '<p class="text-sm text-gray-600">本活動僅受理小家電（如電風扇、吹風機、電鍋、檯燈、玩具等）；冷氣、電視、冰箱、洗衣機、烘衣機、熱水器、抽油煙機、洗碗機等大型家電，以及水貨（最常見為 Panasonic 吹風機水貨）均不受理。</p>' +
+                (source === 'photo' ? '<p class="text-sm font-semibold text-gray-800">AI 照片辨識結果顯示照片中為大型家電，請更換為小家電物品與照片後再登記。</p>' : '<p class="text-sm font-semibold text-gray-800">請更換為小家電物品後再進行登記。</p>') +
+                '</div>',
+                '<button type="button" onclick="SysModal.hide()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl shadow transition text-base">我知道了</button>'
+            );
+        }
+        // AI 照片辨識阻擋狀態：辨識到大型家電時鎖定送出，換照片後解除
+        window.photoLargeApplianceBlock = null;
+        function checkPhotoLargeAppliance(dataUrl) {
+            window.photoLargeApplianceBlock = null;
+            if (!dataUrl) return;
+            var match = dataUrl.match(/^data:(image\/[a-zA-Z]*);base64,(.*)$/);
+            if (!match) return;
+            var promptText = '你是高雄市環保局小家電維修活動的照片審查員。請判斷照片中的主要物品是否為「大型家電」。' +
+                '大型家電包含：冷氣、空調、電視、冰箱、冷凍櫃、洗衣機、烘衣機、熱水器、瓦斯爐、抽油煙機、洗碗機等大型固定式家電。' +
+                '小家電包含：電風扇、吹風機、電鍋、烤箱（桌上型）、微波爐、檯燈、果汁機、玩具等可攜帶小型電器，這些不是大型家電。' +
+                '只回覆一行 JSON，不要其他文字：{"isLargeAppliance":true或false,"item":"物品名稱"}';
+            callGeminiAPI(promptText, match[1], match[2],
+                function(text) {
+                    try {
+                        var jsonText = text.replace(/```json|```/g, '').trim();
+                        var start = jsonText.indexOf('{'), end = jsonText.lastIndexOf('}');
+                        var result = JSON.parse(jsonText.substring(start, end + 1));
+                        if (result && result.isLargeAppliance === true) {
+                            window.photoLargeApplianceBlock = result.item || '大型家電';
+                            var resultDiv = document.getElementById('customer-ai-result');
+                            if (resultDiv) {
+                                resultDiv.classList.remove('hidden');
+                                resultDiv.innerHTML = '<div class="text-red-700 font-bold">⚠️ AI 照片辨識：照片中為「' + window.photoLargeApplianceBlock + '」，屬於大型家電，不符合小家電維修範疇，無法受理預約。請更換為小家電物品與照片。</div>';
+                            }
+                            showLargeApplianceModal(window.photoLargeApplianceBlock, 'photo');
+                        }
+                    } catch (e) { /* 辨識解析失敗不阻擋，交由現場判定 */ }
+                },
+                function(err) { /* AI 連線失敗不阻擋，交由現場判定 */ }
             );
         }
 
@@ -4296,10 +4377,18 @@
                 "2. 若是玩具，可建議檢查電池接點漏液、齒輪卡死或馬達保養等。\n" +
                 "3. 若是木工，可建議初步的白膠加固、螺絲鎖緊或結構檢查。\n" +
                 "4. 步驟必須具體、具備操作性且安全。\n" +
+                "0. 若照片或物品名稱顯示為大型家電（冷氣、電視、冰箱、洗衣機、烘衣機、熱水器、抽油煙機、洗碗機等），請在回覆第一行固定輸出「【大家電不受理】物品名稱」，並說明不符合小家電維修範疇、無法受理預約，不要提供維修步驟。\n" +
                 "5. 請在回覆的最後一段，固定加上這段鼓勵文字：「💡 若經過上述簡易診斷仍無法排除，或是損壞情況嚴重，請別擔心，直接填妥下方表單送出，交給我們專業的職人志工團隊為您處理吧！」";
 
             callGeminiAPI(promptText, mimeType, rawBase64, 
                 function(text, modelUsed) {
+                    if (text.indexOf('【大家電不受理】') !== -1) {
+                        var firstLine = text.split('\n')[0].replace('【大家電不受理】', '').trim();
+                        window.photoLargeApplianceBlock = firstLine || itemName || '大型家電';
+                        resultDiv.innerHTML = '<div class="text-red-700 font-bold">⚠️ AI 辨識結果：「' + window.photoLargeApplianceBlock + '」屬於大型家電，不符合小家電維修範疇，無法受理預約。</div>';
+                        showLargeApplianceModal(window.photoLargeApplianceBlock, 'photo');
+                        return;
+                    }
                     resultDiv.innerHTML = '<div class="font-bold text-emerald-800 mb-2 border-b border-emerald-200 pb-1 text-base">🧑‍⚕️ AI 維修醫生診斷處方箋</div><div class="text-sm leading-relaxed text-gray-700">' + text.replace(/\n/g, '<br>') + '</div>';
                 }, 
                 function(err) {
@@ -5106,6 +5195,8 @@
             if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return SysModal.alert('電子信箱格式不正確。');
             if (autoReplace === '' || isNaN(autoReplace) || Number(autoReplace) < 0) return SysModal.alert('請填寫可接受更換零件費上限（元）。');
             if (isUnsupportedBrand(itemName, category, problem)) return showUnsupportedBrandModal();
+            var walkinLarge = detectLargeAppliance(category, itemName);
+            if (walkinLarge) return showLargeApplianceModal(walkinLarge, 'form');
             if (!window.walkInAuthorizationToken || window.walkInAuthorizedEventId !== currentWalkInEventId) {
                 return SysModal.alert('補位確認已逾時，請洽現場工作人員重新驗證。');
             }
@@ -5150,6 +5241,7 @@
                     var msg = (err && err.message) || '';
                     if (msg.indexOf('WALKIN_TOKEN') !== -1) window.walkInAuthorizationToken = '';
                     if (msg.indexOf('UNSUPPORTED_BRAND') !== -1) return showUnsupportedBrandModal();
+                    if (msg.indexOf('LARGE_APPLIANCE') !== -1) return showLargeApplianceModal(itemName, 'form');
                     if (msg.indexOf('BLOCKED:') !== -1) return showBlocked(msg.split('BLOCKED:').pop());
                     if (msg.indexOf('WALKIN_ONLINE_FULL') !== -1) return SysModal.alert('本場次預約已滿，恕不接受現場補位或過號補位，未到場名額亦不再釋出。');
                     if (msg.indexOf('WALKIN_FULL') !== -1) return SysModal.alert('本場次現場名額已額滿，無法完成補位登記。');
@@ -5450,6 +5542,8 @@ function showWalkInQR(evtId) {
                                 document.getElementById('photoData').value = dataUrl;
                                 var preview = document.getElementById('photoPreview');
                                 preview.src = dataUrl; preview.classList.remove('hidden');
+                                // ★ AI 照片辨識：偵測到大型家電直接阻擋登記
+                                checkPhotoLargeAppliance(dataUrl);
                             }; img.src = event.target.result;
                         }; reader.readAsDataURL(file);
                     });
@@ -5717,6 +5811,9 @@ function showWalkInQR(evtId) {
             if (isUnsupportedBrand(brandModel, brandName, itemName, category, accessories, problem)) {
                 return showUnsupportedBrandModal();
             }
+            var largeItem = detectLargeAppliance(category, itemName, brandModel, accessories);
+            if (largeItem) return showLargeApplianceModal(largeItem, 'form');
+            if (window.photoLargeApplianceBlock) return showLargeApplianceModal(window.photoLargeApplianceBlock, 'photo');
             if (!problem) return SysModal.alert('請至少勾選一項故障描述！');
 
             // A/B/D 模式：重複登記防護（同場次限1件 / 年度限5件）
@@ -5863,6 +5960,14 @@ function showWalkInQR(evtId) {
                 var accessories = form.elements['accessories'] ? form.elements['accessories'].value.trim() : '';
                 var problem = collectProblemValue();
 
+                var largeItem2 = detectLargeAppliance(category, itemName, brandModel, accessories);
+                if (largeItem2 || window.photoLargeApplianceBlock) {
+                    finalBtn.disabled = false;
+                    finalBtn.innerText = '✅ 確認無誤，正式送出';
+                    finalBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    hideLoading();
+                    return showLargeApplianceModal(largeItem2 || window.photoLargeApplianceBlock, largeItem2 ? 'form' : 'photo');
+                }
                 if (isUnsupportedBrand(brandModel, brandName, itemName, category, accessories, problem)) {
                     finalBtn.disabled = false;
                     finalBtn.innerText = '✅ 確認無誤，正式送出';
@@ -5986,6 +6091,7 @@ function showWalkInQR(evtId) {
                             finalBtn.disabled = false;
                             finalBtn.classList.remove('opacity-50', 'cursor-not-allowed');
                             var _fe = err.message || '';
+                            if (_fe.indexOf('LARGE_APPLIANCE') !== -1) { showLargeApplianceModal(itemName, 'form'); return; }
                             if (_fe.indexOf('UNSUPPORTED_BRAND') !== -1) {
                                 finalBtn.innerText = '✅ 確認無誤，正式送出';
                                 return showUnsupportedBrandModal();
@@ -7575,6 +7681,14 @@ window.addEventListener('resize', function() {
                     <div class="flex items-start gap-2.5">
                         <span class="text-base flex-shrink-0">🚫</span>
                         <p><b class="text-red-600">不受理 Dyson、米家／小米品牌電器維修</b>：因相關零件不易取得，且部分產品外殼及機身設計不適合拆解，為避免拆解時造成損壞，恕無法提供維修服務。</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-base flex-shrink-0">🚫</span>
+                        <p><b class="text-red-600">僅受理小家電，大型家電不受理</b>：冷氣、電視、冰箱、洗衣機、烘衣機、熱水器、抽油煙機、洗碗機等大型家電不符合小家電維修範疇，預約表單與 AI 照片辨識偵測到將直接阻擋登記。</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-base flex-shrink-0">🚫</span>
+                        <p><b class="text-red-600">水貨不受理</b>：非台灣公司貨（水貨）因零件與規格因素恕無法維修，最常見為 Panasonic 吹風機水貨，請確認為公司貨再登記。</p>
                     </div>
                     <div class="flex items-start gap-2.5">
                         <span class="text-base flex-shrink-0">🙋</span>
